@@ -93,10 +93,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "$VENDORS_VERSION" -R GodotVR/godot_openxr_vendors -p '*.zip' -D /tmp/vendors
+          gh release download "$VENDORS_VERSION" -R GodotVR/godot_openxr_vendors -p 'godotopenxrvendorsaddon.zip' -D /tmp/vendors
           cd /tmp/vendors
-          ls -la
-          for z in *.zip; do unzip -q -o "$z" -d "unpacked/${z%.zip}"; done
+          unzip -q -o godotopenxrvendorsaddon.zip -d unpacked
           ext=$(find unpacked -type f -name '*.gdextension' -path '*addons/godotopenxrvendors/*' | head -1)
           if [ -z "$ext" ]; then echo "Couldn't find the vendors plugin in the release files"; find unpacked -maxdepth 4 | head -50; exit 1; fi
           src=$(dirname "$ext")
