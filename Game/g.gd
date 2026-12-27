@@ -17,7 +17,10 @@ const JUMP_MULT := 1.3
 const MAX_JUMP := 1.8
 const MIN_LAUNCH := 0.25
 const HOP_SPEED := 1.2
-const XR_SCALE := 1.0 / 12.0   # one real metre is 8 cm here
+const XR_SCALE := 1.0 / 20.0   # in the headset one real metre is 5 cm here: the floor sits about hip-deep, Gorilla Tag style
+# In the headset, physics matches what you see at that scale (Gorilla Tag feel); on a computer it stays snappy.
+const VR_TUNE := {"gravity": 0.55, "max_fall": 1.2, "air_drag": 0.15, "ground_drag": 4.0, "jump_mult": 1.5, "max_jump": 0.45, "min_launch": 0.012, "hop": 0.3, "hop_forward": 0.06, "release": 0.6}
+const DESK_TUNE := {"gravity": GRAVITY, "max_fall": MAX_FALL, "air_drag": AIR_DRAG, "ground_drag": GROUND_DRAG, "jump_mult": JUMP_MULT, "max_jump": MAX_JUMP, "min_launch": MIN_LAUNCH, "hop": HOP_SPEED, "hop_forward": 0.35, "release": 1.6}
 const GRAPPLE_RANGE := 2.8
 const REEL_SPEED := 0.95
 # collision layers used by the map: 1 scenery, 2 loose props, 4 doors and other moving furniture
@@ -115,6 +118,9 @@ func goal(id: String) -> void:
 	if goals_done.has(id): return
 	goals_done[id] = true
 	goal_done.emit(id)
+
+func tune(k: String) -> float:
+	return (VR_TUNE if xr_active else DESK_TUNE)[k]
 
 func room_of(p: Vector3) -> String:
 	for r in ROOMS:

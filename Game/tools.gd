@@ -50,7 +50,7 @@ func _stretch(mi: MeshInstance3D, a: Vector3, b: Vector3) -> void:
 	if L < 0.0001: return
 	var up := d / L
 	var side := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
-	mi.global_transform = Transform3D(Basis(side, up, side.cross(up)).scaled(Vector3(1, L, 1)), a + d * 0.5)
+	mi.global_transform = Transform3D(Basis(side, up * L, side.cross(up)), a + d * 0.5)
 
 ## Pointing direction of a hand: the controller grip points a little down, so tilt it up.
 func aim_of(h) -> Vector3:

@@ -117,6 +117,8 @@ jobs:
         run: |
           GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
           mkdir -p build
+          # every build gets a higher version number, so the Quest installs it as an update
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/; s/^version\/name=.*/version\/name=\"0.1.${{ github.run_number }}\"/" export_presets.cfg
           $GODOT --headless --path . --install-android-build-template --export-debug "Meta Quest" build/FingerMonsters-Quest.apk
           test -s build/FingerMonsters-Quest.apk
           ls -la build

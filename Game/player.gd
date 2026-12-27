@@ -161,7 +161,8 @@ func _draw_arms() -> void:
 			var up := d / L
 			var side := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
 			var b := Basis(side, up, side.cross(up)).orthonormalized()
-			h.arm.global_transform = Transform3D(b.scaled(Vector3(1, L, 1)), s + d * 0.5)
+			# stretch along the arm's own length (Basis.scaled would stretch along world axes)
+			h.arm.global_transform = Transform3D(Basis(b.x, b.y * L, b.z), s + d * 0.5)
 		h.socket.global_transform = Transform3D(h.aim, h.pos)
 
 # ---------------------------------------------------------------- XR rig
@@ -361,7 +362,7 @@ func _step(dt: float) -> void:
 				h.point = (h.collider as Node3D).global_transform * h.col_local
 			var off := h.target - h.point
 			var out := off.dot(h.normal)
-			if out > G.HAND_R * 1.6 or (h.target - pos).length() > G.ARM_MAX * 1.3 or not is_instance_valid(h.collider):
+			if out > G.HAND_R * G.tune("release") or (h.target - pos).length() > G.ARM_MAX * 1.3 or not is_instance_valid(h.collider):
 				h.planted = false
 			else:
 				if h.slide > 0.0:
@@ -376,6 +377,8 @@ func _step(dt: float) -> void:
 		var active: bool = (G.xr_active or dragging[h.i] or absf(crawl_dir) > 0.1) and no_grip <= 0.0
 		if h.planted and not active: h.planted = false
 		if not h.planted:
+			# a hand left far behind (after a ride or a respawn) starts again from the body, so it can't snag on things
+			if h.pos.distance_to(pos) > G.ARM_MAX * 1.5: h.pos = pos
 			var to := _reach(h.target)
 			var hit := G.sweep(h.pos, to, G.HAND_R, G.ALL_MASK)
 			if hit.is_empty():
@@ -417,15 +420,15 @@ func _launch() -> void:
 	for h in history: v += h
 	if history.size(): v /= history.size()
 	history.clear()
-	v *= G.JUMP_MULT
-	vel = v.limit_length(G.MAX_JUMP) if v.length() > G.MIN_LAUNCH else v * 0.5
+	v *= G.tune("jump_mult")
+	vel = v.limit_length(G.tune("max_jump")) if v.length() > G.tune("min_launch") else v * 0.5
 
 func _fall(dt: float) -> void:
 	air_time += dt
-	vel.y -= G.GRAVITY * dt
-	if floating: vel.y = maxf(vel.y, -0.22)
-	vel.y = maxf(vel.y, -G.MAX_FALL)
-	var drag_k := G.GROUND_DRAG if grounded else G.AIR_DRAG
+	vel.y -= G.tune("gravity") * dt
+	if floating: vel.y = maxf(vel.y, -0.22 if not G.xr_active else -0.06)
+	vel.y = maxf(vel.y, -G.tune("max_fall"))
+	var drag_k := G.tune("ground_drag") if grounded else G.tune("air_drag")
 	vel.x *= exp(-drag_k * dt)
 	vel.z *= exp(-drag_k * dt)
 	if G.tools: G.tools.constrain(self, dt)
@@ -508,7 +511,7 @@ func _bouncy(c) -> bool:
 func hop() -> void:
 	if state != "play" or playing_dead: return
 	if grounded or was_planted:
-		vel = _yaw_basis() * Vector3(0, G.HOP_SPEED, -0.35)
+		vel = _yaw_basis() * Vector3(0, G.tune("hop"), -G.tune("hop_forward"))
 		no_grip = 0.25
 		for h in hands:
 			h.planted = false

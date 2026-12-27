@@ -34,7 +34,10 @@ func begin(online_room := "") -> void:
 	G.player.respawn()
 	if G.town: G.town.arrange_team()
 	if online_room != "" and G.net: G.net.join(online_room)
-	G.toast("Get your team out of the house! Start by the police station in Snap City.", 5.0)
+	if G.xr_active:
+		G.toast("Reach down, put your hands on the floor and push to move. Swing and let go to fling yourself. Get your team out of the house!", 7.0)
+	else:
+		G.toast("Get your team out of the house! Start by the police station in Snap City.", 5.0)
 
 func _start_xr() -> void:
 	var xr := XRServer.find_interface("OpenXR")
