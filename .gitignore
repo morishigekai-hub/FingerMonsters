@@ -1,0 +1,12 @@
+.godot/
+build/
+tools/node_modules/
+server/node_modules/
+# made from House-Lou.glb.zst by tools/quest_map.mjs (locally or on GitHub)
+HouseLou/Model/House-Lou-Quest.glb
+HouseLou/Model/House-Lou-Quest.glb.import
+HouseLou/Model/House-Lou-Quest_*
+android/
+*.apk
+*.aab
+.DS_Store

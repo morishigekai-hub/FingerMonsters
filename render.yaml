@@ -1,0 +1,9 @@
+# Render blueprint for the co-op server: in Render choose New > Blueprint and pick this repo.
+services:
+  - type: web
+    name: finger-monsters
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node server.js
+    plan: free
