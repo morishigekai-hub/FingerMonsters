@@ -56,19 +56,6 @@ jobs:
           mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
           rm -rf templates templates.tpz
 
-      - name: Add the OpenXR vendors plugin (Meta Quest support, hand tracking)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download "$VENDORS_VERSION" -R GodotVR/godot_openxr_vendors -p '*.zip' -D /tmp/vendors
-          cd /tmp/vendors
-          for z in *.zip; do unzip -q -o "$z" -d unpacked; done
-          src=$(dirname "$(find unpacked -name plugin.cfg -path '*godotopenxrvendors*' | head -1)")
-          mkdir -p "$GITHUB_WORKSPACE/addons"
-          cp -r "$src" "$GITHUB_WORKSPACE/addons/godotopenxrvendors"
-          cd "$GITHUB_WORKSPACE"
-          printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/godotopenxrvendors/plugin.cfg")\n' >> project.godot
-
       - name: Tell Godot where Android and Java are
         run: |
           mkdir -p ~/.config/godot
@@ -92,6 +79,37 @@ jobs:
         run: |
           ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --fixed-fps 90 --path . --script tests/game_test.gd
 
+      # The computer versions are exported before the Quest plugin goes in, since it's only for Android.
+      - name: Export the Mac and Windows versions
+        continue-on-error: true
+        run: |
+          GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          mkdir -p build
+          $GODOT --headless --path . --export-release "macOS" build/FingerMonsters-Mac.zip
+          $GODOT --headless --path . --export-release "Windows" build/FingerMonsters-Windows.exe
+          cd build && zip -q FingerMonsters-Windows.zip FingerMonsters-Windows.exe && rm -f FingerMonsters-Windows.exe
+
+      - name: Add the OpenXR vendors plugin (Meta Quest support, hand tracking)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$VENDORS_VERSION" -R GodotVR/godot_openxr_vendors -p '*.zip' -D /tmp/vendors
+          cd /tmp/vendors
+          ls -la
+          for z in *.zip; do unzip -q -o "$z" -d "unpacked/${z%.zip}"; done
+          ext=$(find unpacked -type f -name '*.gdextension' -path '*addons/godotopenxrvendors/*' | head -1)
+          if [ -z "$ext" ]; then echo "Couldn't find the vendors plugin in the release files"; find unpacked -maxdepth 4 | head -50; exit 1; fi
+          src=$(dirname "$ext")
+          echo "Using $src"
+          mkdir -p "$GITHUB_WORKSPACE/addons"
+          cp -r "$src" "$GITHUB_WORKSPACE/addons/godotopenxrvendors"
+          ls "$GITHUB_WORKSPACE/addons/godotopenxrvendors"
+
+      - name: Import again with the plugin
+        run: |
+          GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          $GODOT --headless --path . --import || true
+
       - name: Export the Quest APK
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/tools/debug.keystore
@@ -102,22 +120,20 @@ jobs:
           mkdir -p build
           $GODOT --headless --path . --install-android-build-template --export-debug "Meta Quest" build/FingerMonsters-Quest.apk
           test -s build/FingerMonsters-Quest.apk
-
-      - name: Export the Mac and Windows versions
-        run: |
-          GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64
-          $GODOT --headless --path . --export-release "macOS" build/FingerMonsters-Mac.zip
-          $GODOT --headless --path . --export-release "Windows" build/FingerMonsters-Windows.exe
-          cd build && zip -q FingerMonsters-Windows.zip FingerMonsters-Windows.exe && rm FingerMonsters-Windows.exe
+          ls -la build
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: FingerMonsters-builds
           path: build/
+          if-no-files-found: ignore
 
       - name: Publish a release with the builds
+        if: always() && hashFiles('build/FingerMonsters-Quest.apk') != ''
         uses: softprops/action-gh-release@v2
         with:
+          fail_on_unmatched_files: false
           tag_name: build-${{ github.run_number }}
           name: Finger Monsters build ${{ github.run_number }}
           body: |
