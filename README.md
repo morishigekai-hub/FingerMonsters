@@ -89,7 +89,6 @@ To try the trimming on your own computer: `npm ci --prefix tools`, then `node to
 | --- | --- |
 | `Game/player.gd` | Your body and hands: Gorilla Tag movement, grabbing, controllers, hand tracking, mouse and keyboard |
 | `Game/monster_hand.gd` | The monster arms and hands you see: elbows, palms, fingers that curl with grip and trigger |
-| `Game/shapes.gd` | Helpers for the rounded kid and the minifigure robber |
 | `Game/tools.gd` | Grappling reel, flashlight, parachute, rubber band, blaster, ladder, radio |
 | `Game/kid.gd` | The kid's visits, spotting you, the rescue jar |
 | `Game/town.gd` | Townspeople, their favours, the robber, your NPC teammates |

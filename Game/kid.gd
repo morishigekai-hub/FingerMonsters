@@ -42,92 +42,63 @@ func _ready() -> void:
 	visible = false
 	_set_solid(false)
 
-## An invisible box that pushes you around, following a part of the kid.
-func _solid(parent: Node3D, size: Vector3, at_: Vector3) -> void:
-	var marker := Node3D.new()
-	marker.position = at_
-	parent.add_child(marker)
-	var body := AnimatableBody3D.new()
-	body.name = "Kid collider"
-	body.collision_layer = G.L_FURNITURE
-	body.collision_mask = G.L_LOOSE
-	body.sync_to_physics = true
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	cs.shape = box
-	body.add_child(cs)
-	G.game.add_child.call_deferred(body)
-	colliders.append([marker, body])
+func _mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.8
+	return m
+
+func _box(parent: Node3D, size: Vector3, at_: Vector3, m: Material, solid := false) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.position = at_
+	mi.material_override = m
+	parent.add_child(mi)
+	if solid:
+		var body := AnimatableBody3D.new()
+		body.name = "Kid collider"
+		body.collision_layer = G.L_FURNITURE
+		body.collision_mask = G.L_LOOSE
+		body.sync_to_physics = true
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = size
+		cs.shape = box
+		body.add_child(cs)
+		G.game.add_child.call_deferred(body)
+		colliders.append([mi, body])
+	return mi
 
 func _build() -> void:
-	var skin := Shapes.mat(Color("eab48e"), 0.65, 0.2)
-	var jeans := Shapes.mat(Color("3d5f93"), 0.9)
-	var denim_dark := Shapes.mat(Color("2c476f"), 0.9)
-	var shirt := Shapes.mat(Color("e4572e"), 0.85)
-	var stripe := Shapes.mat(Color("ffd166"), 0.85)
-	var shoe := Shapes.mat(Color("f4f4f4"), 0.6)
-	var sole := Shapes.mat(Color("5a6270"), 0.7)
-	var lace := Shapes.mat(Color("2fa3d6"), 0.6)
-	var sock := Shapes.mat(Color("ffffff"), 0.9)
-	var hair := Shapes.mat(Color("4a2f1e"), 0.7, 0.15)
-	var belt := Shapes.mat(Color("5b3a22"), 0.6)
-	var dark := Shapes.mat(Color("1d1d1d"), 0.4)
-	var white := Shapes.mat(Color("ffffff"), 0.3)
-	var lips := Shapes.mat(Color("b5654f"), 0.6)
-	# legs: tapered jeans with rolled cuffs, socks and chunky trainers
+	var skin := _mat(Color("e9b48f"))
+	var jeans := _mat(Color("3b5b8c"))
+	var shirt := _mat(Color("e4572e"))
+	var shoe := _mat(Color("f5f5f5"))
+	var hair := _mat(Color("4a3020"))
 	for side in [-1.0, 1.0]:
 		var hip := Node3D.new()
 		hip.position = Vector3(0.075 * side, 0.62, 0)
 		add_child(hip)
-		Shapes.sphere(hip, 0.063, jeans, Vector3.ZERO)
-		Shapes.cylinder(hip, 0.05, 0.063, 0.5, jeans, Vector3(0, -0.25, 0))
-		Shapes.sphere(hip, 0.055, jeans, Vector3(0, -0.27, -0.004), Vector3(1, 0.7, 1))     # knee
-		Shapes.cylinder(hip, 0.056, 0.056, 0.045, denim_dark, Vector3(0, -0.5, 0))
-		Shapes.cylinder(hip, 0.043, 0.043, 0.04, sock, Vector3(0, -0.54, 0))
-		Shapes.capsule(hip, 0.052, 0.25, shoe, Vector3(0, -0.583, -0.04), Vector3(PI / 2, 0, 0), Vector3(1.12, 1, 0.7))
-		Shapes.box(hip, Vector3(0.112, 0.022, 0.25), sole, Vector3(0, -0.612, -0.04))
-		for k in 3: Shapes.box(hip, Vector3(0.068, 0.008, 0.012), lace, Vector3(0, -0.5445 - k * 0.0008, -0.062 - k * 0.026))
-		_solid(hip, Vector3(0.11, 0.6, 0.12), Vector3(0, -0.3, 0))
-		_solid(hip, Vector3(0.12, 0.07, 0.24), Vector3(0, -0.6, -0.04))
+		_box(hip, Vector3(0.11, 0.6, 0.12), Vector3(0, -0.3, 0), jeans, true)
+		_box(hip, Vector3(0.12, 0.07, 0.24), Vector3(0, -0.6, -0.04), shoe, true)
 		hips.append(hip)
-	# hips, belt and a striped T-shirt
-	Shapes.cylinder(self, 0.15, 0.155, 0.14, jeans, Vector3(0, 0.64, 0), Vector3.ZERO, Vector3(1, 1, 0.68))
-	Shapes.cylinder(self, 0.158, 0.158, 0.03, belt, Vector3(0, 0.695, 0), Vector3.ZERO, Vector3(1, 1, 0.69))
-	Shapes.box(self, Vector3(0.04, 0.03, 0.01), Shapes.mat(Color("d9b44a"), 0.3), Vector3(0, 0.695, -0.108))
-	Shapes.capsule(self, 0.16, 0.5, shirt, Vector3(0, 0.87, 0), Vector3.ZERO, Vector3(1, 1, 0.64))
-	for y in [0.8, 0.9]: Shapes.cylinder(self, 0.162, 0.162, 0.045, stripe, Vector3(0, y, 0), Vector3.ZERO, Vector3(1, 1, 0.645), 24)
-	Shapes.torus(self, 0.042, 0.07, shirt, Vector3(0, 1.095, 0), Vector3.ZERO, Vector3(1, 1.4, 0.85))
-	_solid(self, Vector3(0.32, 0.44, 0.18), Vector3(0, 0.84, 0))
-	# arms: short sleeves, skin arms and mitten hands with thumbs
+	_box(self, Vector3(0.32, 0.44, 0.18), Vector3(0, 0.84, 0), shirt, true)
 	for side in [-1.0, 1.0]:
 		var sh := Node3D.new()
 		sh.position = Vector3(0.2 * side, 1.02, 0)
 		add_child(sh)
-		Shapes.sphere(sh, 0.06, shirt, Vector3.ZERO)
-		Shapes.cylinder(sh, 0.052, 0.058, 0.15, shirt, Vector3(0, -0.07, 0))
-		Shapes.capsule(sh, 0.041, 0.36, skin, Vector3(0, -0.27, 0))
-		Shapes.sphere(sh, 0.046, skin, Vector3(0, -0.475, -0.005), Vector3(0.78, 1.1, 0.6))
-		Shapes.capsule(sh, 0.015, 0.06, skin, Vector3(-0.025 * side, -0.46, -0.025), Vector3(0.5, 0, 0.6 * side))
+		_box(sh, Vector3(0.09, 0.18, 0.1), Vector3(0, -0.07, 0), shirt)
+		_box(sh, Vector3(0.075, 0.36, 0.08), Vector3(0, -0.28, 0), skin)
 		shoulders.append(sh)
-	# head: round face, ears, eyes that look where the kid looks, brows, nose and a mop of hair
 	neck = Node3D.new()
 	neck.position = Vector3(0, 1.08, 0)
 	add_child(neck)
-	Shapes.cylinder(neck, 0.046, 0.044, 0.07, skin, Vector3(0, 0.0, 0))
-	Shapes.sphere(neck, 0.125, skin, Vector3(0, 0.145, 0), Vector3(1, 1.08, 1), 24)
-	for side in [-1.0, 1.0]:
-		Shapes.sphere(neck, 0.03, skin, Vector3(0.124 * side, 0.135, 0.005), Vector3(0.5, 1, 0.8))
-		Shapes.sphere(neck, 0.024, white, Vector3(0.046 * side, 0.15, -0.111), Vector3(1, 1.15, 0.5))
-		Shapes.sphere(neck, 0.0125, dark, Vector3(0.046 * side, 0.149, -0.121), Vector3(1, 1.1, 0.6))
-		Shapes.sphere(neck, 0.004, white, Vector3(0.05 * side, 0.155, -0.127))
-		Shapes.box(neck, Vector3(0.045, 0.009, 0.012), hair, Vector3(0.047 * side, 0.188, -0.115), Vector3(0, 0, -0.12 * side))
-		Shapes.sphere(neck, 0.02, Shapes.mat(Color("f0a08a"), 0.8), Vector3(0.075 * side, 0.1, -0.092), Vector3(1, 0.7, 0.4))
-	Shapes.sphere(neck, 0.019, skin, Vector3(0, 0.118, -0.128), Vector3(1, 0.9, 1))
-	Shapes.capsule(neck, 0.007, 0.05, lips, Vector3(0, 0.077, -0.116), Vector3(0, 0, PI / 2))
-	Shapes.sphere(neck, 0.133, hair, Vector3(0, 0.19, 0.02), Vector3(1.0, 0.82, 1.02), 24)
-	for t in [[-0.055, 0.24, -0.085, 0.045], [0.0, 0.25, -0.095, 0.05], [0.055, 0.24, -0.085, 0.043], [0.09, 0.205, -0.07, 0.038], [-0.09, 0.205, -0.07, 0.036]]:
-		Shapes.sphere(neck, t[3], hair, Vector3(t[0], t[1], t[2]), Vector3(1, 0.75, 1))
+	_box(neck, Vector3(0.22, 0.24, 0.22), Vector3(0, 0.12, 0), skin)
+	_box(neck, Vector3(0.24, 0.08, 0.24), Vector3(0, 0.26, 0.01), hair)
+	var eye := _mat(Color("1d1d1d"))
+	for side in [-1.0, 1.0]: _box(neck, Vector3(0.03, 0.035, 0.01), Vector3(0.05 * side, 0.15, -0.112), eye)
 	label = Label3D.new()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.0009

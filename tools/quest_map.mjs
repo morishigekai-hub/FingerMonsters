@@ -4,9 +4,8 @@
 //   node tools/quest_map.mjs HouseLou/Model/House-Lou.glb.zst HouseLou/Model/House-Lou-Quest.glb
 //
 // What it does, so a new map from Blender can go through the same steps:
-//  1. Drops the outdoor ground cover (about 2 million triangles of grass nobody sees from indoors).
-//  2. Gently simplifies the densest meshes (ferns, ballast, studs, window boxes, flower borders) and any other
-//     mesh over 12,000 triangles, keeping as much detail as the Quest 3 can draw smoothly.
+//  1. Drops the outdoor ground cover and flower borders (about 2 million triangles nobody sees from indoors).
+//  2. Simplifies the densest meshes (ferns, ballast, studs, window boxes) and any other mesh over 6,000 triangles.
 //  3. Merges the remaining still scenery into one mesh per collection and material, so the headset draws
 //     hundreds of things instead of thousands.
 // Items (FM0001_...), doors (... • lever), Lou, water, foam, ducks, the spawn and resident anchors, the train,
@@ -23,12 +22,11 @@ const [input, output] = process.argv.slice(2);
 if (!input || !output) { console.error('usage: node quest_map.mjs <map.glb or map.glb.zst> <out.glb>'); process.exit(1); }
 
 // ---- the rules (edit these when a new map adds things) ----
-const DROP = ['Ground cover'];
-const RATIO = { 'Fern': 0.4, 'Track bed': 0.35, 'Stud course': 0.5, 'Window box': 0.25, 'Water margin': 0.5, 'Chippings': 0.4, 'Flower border': 0.35 };
-const DENSE = 12000, DENSE_RATIO = 0.6, ERROR = 0.001;   // error is a fraction of each mesh's size
-const RULE_ERROR = 0.012, LEAF_RATIO = 0.4;
+const DROP = ['Ground cover', 'Flower border'];
+const RATIO = { 'Fern': 0.15, 'Track bed': 0.12, 'Stud course': 0.15, 'Window box': 0.08, 'Water margin': 0.3, 'Chippings': 0.15 };
+const DENSE = 6000, DENSE_RATIO = 0.5, ERROR = 0.001;   // error is a fraction of each mesh's size
 // meshes that get no collision (same list as house.gd)
-const NO_COLLISION = ['Lettering', 'Ground cover', 'Flower border', 'Wall print', 'Runner • stitched', 'Fern •', 'Water margin', 'Plant •', 'Spruce', 'Track bed', 'Stud course', 'Reading lights', 'Ceiling', 'Crown •', 'Shelf labels', 'Lamp pool', 'Bumper trim', 'Side seam', 'Sisal', 'Lap siding', 'Flowers', 'Roof •', 'Brick chimney', 'Standing seam', 'Piped upholstery', 'Lost marbles', 'Lou • cushion stitching', 'Pins •', 'Kitchen • glazed', 'Window • six', 'Bed wall •', 'Desk • school', 'Midnight', 'Night sky', 'Window box'];
+const NO_COLLISION = ['Lettering', 'Ground cover', 'Wall print', 'Runner • stitched', 'Fern •', 'Water margin', 'Plant •', 'Spruce', 'Track bed', 'Stud course', 'Reading lights', 'Ceiling', 'Crown •', 'Shelf labels', 'Lamp pool', 'Bumper trim', 'Side seam', 'Sisal', 'Lap siding', 'Flowers', 'Roof •', 'Brick chimney', 'Standing seam', 'Piped upholstery', 'Lost marbles', 'Lou • cushion stitching', 'Pins •', 'Kitchen • glazed', 'Window • six', 'Bed wall •', 'Desk • school', 'Midnight', 'Night sky', 'Window box'];
 // whole collections that stay as they are, so the game can move them
 const KEEP_COLLECTIONS = [/Snap City • moving props/, /North Line • rolling stock/, /Open doors/];
 const KEEP_NAMES = [/^FM\d{4}/, /• lever/, /^Lou • master/, /^Water •/, /^Foam •/, /^Duck •/, /^Resident_/, /^Spawn_/, /^Crane •/, /^Construction • crane/, /^Locomotive/, /carriage/i];
@@ -95,10 +93,10 @@ for (const node of root.listNodes()) {
     if (prim.getMode() !== 4 || !prim.getIndices()) continue;
     const n = prim.getIndices().getCount() / 3;
     const leaf = /^Leaf/.test(prim.getMaterial()?.getName() || '');
-    if (rule) reduce(prim, RATIO[rule], RULE_ERROR);
-    else if (leaf && n > 1500) reduce(prim, LEAF_RATIO, RULE_ERROR);
-    else if (decor && n > 3000) reduce(prim, DENSE_RATIO, ERROR * 2);
-    else if (n > (keep.has(node) ? 4000 : DENSE)) reduce(prim, DENSE_RATIO, ERROR, false);
+    if (rule) reduce(prim, RATIO[rule], 0.02);
+    else if (leaf && n > 1500) reduce(prim, 0.2, 0.02);
+    else if (decor && n > 1500) reduce(prim, DENSE_RATIO, ERROR * 2);
+    else if (n > (keep.has(node) ? 2000 : DENSE)) reduce(prim, DENSE_RATIO, ERROR, false);
   }
 }
 
