@@ -92,37 +92,72 @@ func may_take(body) -> bool:
 		return false
 	return true
 
+var robber_legs: Array[Node3D] = []
+var robber_arms: Array[Node3D] = []
+
+## A minifigure robber: striped jumper, black trousers, beanie, eye mask and a swag bag over his shoulder.
 func _build_robber() -> void:
 	robber = Node3D.new()
 	robber.name = "Robber"
 	G.game.add_child(robber)
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color("1b1b22")
-	var white := StandardMaterial3D.new()
-	white.albedo_color = Color("f2f2f2")
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color("f6c94a")
-	var parts := [[Vector3(0.012, 0.018, 0.007), Vector3(0, 0.009, 0), dark],
-		[Vector3(0.015, 0.005, 0.008), Vector3(0, 0.021, 0), white], [Vector3(0.015, 0.005, 0.008), Vector3(0, 0.026, 0), dark], [Vector3(0.015, 0.005, 0.008), Vector3(0, 0.031, 0), white],
-		[Vector3(0.0105, 0.0105, 0.0105), Vector3(0, 0.04, 0), skin], [Vector3(0.011, 0.003, 0.011), Vector3(0, 0.041, 0), dark]]
-	for p in parts:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = p[0]
-		mi.mesh = bm
-		mi.position = p[1]
-		mi.material_override = p[2]
-		robber.add_child(mi)
-	var bag := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.007
-	sm.height = 0.014
-	bag.mesh = sm
-	bag.position = Vector3(0, 0.027, 0.009)
-	var grey := StandardMaterial3D.new()
-	grey.albedo_color = Color("8a8f7a")
-	bag.material_override = grey
-	robber.add_child(bag)
+	var black := Shapes.mat(Color("1c1c24"), 0.35)
+	var white := Shapes.mat(Color("f2f2f2"), 0.35)
+	var yellow := Shapes.mat(Color("f6c94a"), 0.3)
+	var sack := Shapes.mat(Color("9b8a64"), 0.9)
+	var grey := Shapes.mat(Color("34343c"), 0.5)
+	# legs swing from the hips
+	for side in [-1.0, 1.0]:
+		var leg := Node3D.new()
+		leg.position = Vector3(0.0039 * side, 0.0125, 0)
+		robber.add_child(leg)
+		Shapes.box(leg, Vector3(0.0072, 0.0112, 0.0076), black, Vector3(0, -0.0058, 0.0002))
+		Shapes.box(leg, Vector3(0.0072, 0.0034, 0.0026), black, Vector3(0, -0.0097, -0.0046))
+		robber_legs.append(leg)
+	Shapes.box(robber, Vector3(0.0156, 0.0032, 0.0078), black, Vector3(0, 0.0138, 0))
+	# striped jumper: slices of a narrowing torso
+	var y0 := 0.0154
+	var h := 0.0132
+	var n := 6
+	for i in n:
+		var a := float(i) / n
+		var b := float(i + 1) / n
+		var wa: float = lerpf(0.0078, 0.0059, a)
+		var wb: float = lerpf(0.0078, 0.0059, b)
+		Shapes.frustum(robber, Vector2(wa, 0.0038), Vector2(wb, 0.0038), h / n, black if i % 2 == 0 else white, Vector3(0, y0 + h * (a + b) * 0.5, 0))
+	# arms with yellow claw hands
+	for side in [-1.0, 1.0]:
+		var arm := Node3D.new()
+		arm.position = Vector3(0.0066 * side, 0.0262, 0)
+		arm.rotation = Vector3(0, 0, 0.32 * side)
+		robber.add_child(arm)
+		Shapes.sphere(arm, 0.0024, black, Vector3.ZERO)
+		Shapes.cylinder(arm, 0.0021, 0.0023, 0.0085, black, Vector3(0, -0.0045, -0.0006), Vector3(-0.25, 0, 0))
+		Shapes.cylinder(arm, 0.0014, 0.0014, 0.0016, yellow, Vector3(0, -0.0094, -0.0018), Vector3(-0.25, 0, 0))
+		Shapes.torus(arm, 0.0008, 0.0021, yellow, Vector3(0, -0.0113, -0.0026), Vector3(0.2, PI / 2, PI / 2))
+		robber_arms.append(arm)
+	# head: neck, yellow head, mask with eyes, a smirk, and a beanie
+	Shapes.cylinder(robber, 0.0024, 0.0024, 0.0016, yellow, Vector3(0, 0.0292, 0))
+	Shapes.cylinder(robber, 0.0049, 0.0049, 0.0088, yellow, Vector3(0, 0.0344, 0), Vector3.ZERO, Vector3.ONE, 24)
+	Shapes.cylinder(robber, 0.00505, 0.00505, 0.0022, black, Vector3(0, 0.0352, 0), Vector3.ZERO, Vector3.ONE, 24)
+	for side in [-1.0, 1.0]:
+		Shapes.sphere(robber, 0.00085, white, Vector3(0.0017 * side, 0.0352, -0.0048), Vector3(1, 1, 0.6))
+		Shapes.sphere(robber, 0.00045, black, Vector3(0.0017 * side, 0.0352, -0.00535))
+	Shapes.box(robber, Vector3(0.0026, 0.00045, 0.0004), black, Vector3(0.0006, 0.0322, -0.0049), Vector3(0, 0, 0.18))
+	Shapes.box(robber, Vector3(0.0009, 0.0011, 0.0003), grey, Vector3(-0.0021, 0.0326, -0.0048))
+	Shapes.cylinder(robber, 0.0054, 0.0054, 0.0024, grey, Vector3(0, 0.0384, 0), Vector3.ZERO, Vector3.ONE, 24)
+	Shapes.sphere(robber, 0.0052, black, Vector3(0, 0.0393, 0), Vector3(1, 0.62, 1), 20)
+	# the swag bag, slung over one shoulder
+	Shapes.sphere(robber, 0.0071, sack, Vector3(0.0035, 0.0285, 0.0086), Vector3(1, 1.12, 0.92))
+	Shapes.cylinder(robber, 0.0013, 0.0019, 0.003, sack, Vector3(0.0035, 0.0372, 0.0086))
+	Shapes.cylinder(robber, 0.0005, 0.0005, 0.011, sack, Vector3(0.0046, 0.0335, 0.0045), Vector3(0.55, 0, -0.35))
+	var tag := Label3D.new()
+	tag.text = "$"
+	tag.font_size = 64
+	tag.pixel_size = 0.00009
+	tag.outline_size = 0
+	tag.modulate = Color("2d4a1e")
+	tag.position = Vector3(0.0035, 0.0285, 0.0152)
+	robber.add_child(tag)
 	robber.global_position = Vector3(robber_x, 0.012, -8.33)
 
 func catch_robber() -> void:
@@ -177,8 +212,14 @@ func _robber_step(dt: float, me: Vector3) -> void:
 	if robber_x > 3.2: robber_x = 3.2; robber_dir = -1.0
 	if robber_x < 1.5: robber_x = 1.5; robber_dir = 1.0
 	robber_walk += dt * (14.0 if flee else 7.0)
-	robber.global_position = Vector3(robber_x, 0.012 + absf(sin(robber_walk)) * 0.002, -8.33)
+	robber.global_position = Vector3(robber_x, 0.012 + absf(sin(robber_walk)) * 0.0012, -8.33)
 	robber.rotation.y = -PI / 2 * robber_dir
+	var swing := sin(robber_walk) * (0.75 if flee else 0.5)
+	if robber_legs.size() == 2:
+		robber_legs[0].rotation.x = swing
+		robber_legs[1].rotation.x = -swing
+		robber_arms[0].rotation.x = -swing * 0.8
+		robber_arms[1].rotation.x = swing * 0.8
 	var rp := robber.global_position + Vector3(0, 0.02, 0)
 	if rp.distance_to(me) < 0.04: catch_robber(); return
 	for h in G.player.hands:

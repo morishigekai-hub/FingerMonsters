@@ -142,11 +142,18 @@ func sweep(a: Vector3, b: Vector3, r: float, mask := WORLD_MASK, exclude: Array[
 	q.exclude = exclude
 	var f := space().cast_motion(q)
 	if f.size() < 2 or f[1] >= 1.0: return {}
-	q.transform = Transform3D(Basis(), a + (b - a) * f[1])
+	var center: Vector3 = a + (b - a) * f[1]
+	q.transform = Transform3D(Basis(), center)
 	q.motion = Vector3.ZERO
 	var info := space().get_rest_info(q)
 	if info.is_empty(): return {}
-	return {"point": info.point, "normal": info.normal, "fraction": f[0], "collider": instance_from_id(info.collider_id), "velocity": info.linear_velocity, "rid": info.rid}
+	# The reported normal can point either way on two-sided floors, so take the direction from the
+	# contact back to the ball's centre, which always points out of the surface toward the ball.
+	var n: Vector3 = center - info.point
+	if n.length() < 0.0000001: n = a - b
+	n = n.normalized()
+	if n.dot(a - b) < -0.2 and (info.normal as Vector3).dot(a - b) > 0.0: n = info.normal
+	return {"point": info.point, "normal": n, "fraction": f[0], "collider": instance_from_id(info.collider_id), "velocity": info.linear_velocity, "rid": info.rid}
 
 ## Deepest overlap of a ball at p: {} when free, else normal, depth, collider, velocity.
 func overlap(p: Vector3, r: float, mask := WORLD_MASK, exclude: Array[RID] = []) -> Dictionary:

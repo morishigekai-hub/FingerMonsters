@@ -45,7 +45,7 @@ func _ready() -> void:
 	menu = _build_menu()
 	if G.xr_active:
 		wrist_vp = _viewport(hud, Vector2i(560, 640))
-		menu_vp = _viewport(menu, Vector2i(900, 760))
+		menu_vp = _viewport(menu, Vector2i(900, 860))
 		_attach_vr.call_deferred()
 	else:
 		var layer := CanvasLayer.new()
@@ -54,8 +54,11 @@ func _ready() -> void:
 		layer.add_child(menu)
 
 func _viewport(c: Control, size: Vector2i) -> SubViewport:
+	# drawn at twice the size and shown on the same quad, so text stays crisp in the headset
 	var vp := SubViewport.new()
-	vp.size = size
+	vp.size = size * 2
+	vp.size_2d_override = size
+	vp.size_2d_override_stretch = true
 	vp.transparent_bg = true
 	vp.gui_embed_subwindows = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -245,6 +248,10 @@ func _build_menu() -> Control:
 	mic.add_theme_font_size_override("font_size", 20)
 	opts.add_child(mic)
 	box.add_child(opts)
+	var gfx := HBoxContainer.new()
+	gfx.name = "Graphics"
+	gfx.add_theme_constant_override("separation", 10)
+	box.add_child(gfx)
 	if not G.xr_active:
 		var srv := HBoxContainer.new()
 		srv.add_child(_label("Co-op server:", 18))
@@ -256,6 +263,22 @@ func _build_menu() -> Control:
 		box.add_child(srv)
 		box.add_child(_button("Quit", func(): get_tree().quit(), 20))
 	return root
+
+func _fill_graphics() -> void:
+	var row := menu.find_child("Graphics", true, false) as HBoxContainer
+	if row == null: return
+	for c in row.get_children(): c.queue_free()
+	row.add_child(_label("Graphics:", 20))
+	for k in G.game.GRAPHICS_ORDER:
+		var b := _button(G.game.GRAPHICS[k].name, func(): G.game.apply_graphics(k, true); _fill_graphics(), 20)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color("76ec25") if k == G.game.graphics else Color(0.16, 0.34, 0.38)
+		st.set_corner_radius_all(12)
+		b.add_theme_stylebox_override("normal", st)
+		b.add_theme_stylebox_override("hover", st)
+		b.add_theme_color_override("font_color", Color.BLACK if k == G.game.graphics else Color.WHITE)
+		row.add_child(b)
 
 func _fill_monsters() -> void:
 	var grid := menu.find_child("Monsters", true, false) as GridContainer
@@ -285,6 +308,7 @@ func _fill_monsters() -> void:
 func open_menu() -> void:
 	menu_open = true
 	_fill_monsters()
+	_fill_graphics()
 	menu.visible = true
 	if menu_quad:
 		menu_quad.visible = true

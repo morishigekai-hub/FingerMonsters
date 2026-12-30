@@ -38,11 +38,12 @@ func run():
 	check(p.grounded and absf(p.pos.y - 0.025) < 0.004, "rests on the floor", str(p.pos))
 	# each arm runs from its shoulder to its hand
 	var h0 = p.hands[0]
-	var ends := [h0.arm.global_transform * Vector3(0, 0.5, 0), h0.arm.global_transform * Vector3(0, -0.5, 0)]
+	var ends: Array = h0.visual.arm_ends()
 	var sh: Vector3 = p.pos + p._look_basis() * p.SHOULDER[0]
-	var near_hand := minf(ends[0].distance_to(h0.pos), ends[1].distance_to(h0.pos))
-	var near_sh := minf(ends[0].distance_to(sh), ends[1].distance_to(sh))
-	check(near_hand < 0.002 and near_sh < 0.002, "arms join shoulder to hand", "%.4f %.4f" % [near_hand, near_sh])
+	var near_sh: float = minf(ends[0].distance_to(sh), ends[1].distance_to(sh))
+	var near_hand: float = minf(ends[2].distance_to(h0.pos), ends[3].distance_to(h0.pos))
+	var elbow_joined: float = minf(ends[0].distance_to(ends[2]), minf(ends[1].distance_to(ends[2]), minf(ends[0].distance_to(ends[3]), ends[1].distance_to(ends[3]))))
+	check(near_sh < 0.0005 and near_hand < 0.008 and elbow_joined < 0.0005, "arms join shoulder, elbow and hand", "%.4f %.4f %.4f" % [near_sh, near_hand, elbow_joined])
 
 	# crawl forward with W
 	await put(Vector3(2.2, 0.03, -6.9), 0.0)

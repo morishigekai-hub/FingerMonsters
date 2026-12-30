@@ -110,14 +110,13 @@ func _peer_state(id: int, d: Dictionary) -> void:
 		G.game.add_child(body)
 		var hands: Array = []
 		for i in 2:
-			var mi := MeshInstance3D.new()
-			var s := SphereMesh.new()
-			s.radius = G.HAND_R * 1.15
-			s.height = G.HAND_R * 2.3
-			mi.mesh = s
-			mi.material_override = G.player.rubber(G.MONSTERS.get(color, G.MONSTERS["green"])[0])
-			G.game.add_child(mi)
-			hands.append(mi)
+			var mh := MonsterHand.new()
+			G.game.add_child(mh)
+			mh.setup(i == 0, G.MONSTERS.get(color, G.MONSTERS["green"])[0], true)
+			mh.upper_len = 0.026
+			mh.lower_len = 0.025
+			mh.hand_scale = 0.9
+			hands.append(mh)
 		var voice := AudioStreamPlayer3D.new()
 		var gen := AudioStreamGenerator.new()
 		gen.mix_rate = VOICE_RATE
@@ -240,8 +239,12 @@ func _process(dt: float) -> void:
 		var b: Node3D = p.body
 		b.global_position = b.global_position.lerp(p.pos - Vector3.UP * G.BODY_R, k)
 		b.rotation = Vector3(-PI / 2 if p.get("dead", false) else 0.0, p.yaw, 0.0)
+		var yaw_b := Basis(Vector3.UP, p.yaw)
+		if not p.has("shown"): p.shown = [p.hpos[0], p.hpos[1]]
 		for i in 2:
-			(p.hands[i] as Node3D).global_position = (p.hands[i] as Node3D).global_position.lerp(p.hpos[i], k)
+			p.shown[i] = (p.shown[i] as Vector3).lerp(p.hpos[i], k)
+			var sh: Vector3 = (p.pos as Vector3) + yaw_b * Vector3(-0.013 if i == 0 else 0.013, -0.01, -0.004)
+			(p.hands[i] as MonsterHand).pose(sh, p.shown[i], yaw_b, yaw_b, 0.2, 0.0, dt)
 		(p.voice as Node3D).global_position = p.pos
 
 ## Touch the rescue jar while a teammate is in it to let them out.

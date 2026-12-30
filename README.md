@@ -36,6 +36,8 @@ Every push to `main` builds a new APK, Mac app and Windows exe automatically (Gi
 
 **Quest (hand tracking):** put the controllers down. A fist is grip and a pinch is the trigger.
 
+**Graphics (menu):** Ultra is the default: sharper than the headset's normal resolution, no blurry edges, 4x anti-aliasing, sun shadows and full detail at every distance, at 72 Hz. High is a little lighter. Balanced is the light 90 Hz look from the first builds. If Ultra can't keep a smooth frame rate, the game steps down by itself once and tells you; a level you pick yourself stays.
+
 **Mac or PC:** W/S crawl · A/D turn · mouse to look · hold the left or right mouse button and drag to move that hand · Space hop · G grab, or open/close a door · F use · P play dead · T talk · C third-person camera · R respawn when caught · Esc menu.
 
 ## The game
@@ -86,6 +88,8 @@ To try the trimming on your own computer: `npm ci --prefix tools`, then `node to
 | File | What it does |
 | --- | --- |
 | `Game/player.gd` | Your body and hands: Gorilla Tag movement, grabbing, controllers, hand tracking, mouse and keyboard |
+| `Game/monster_hand.gd` | The monster arms and hands you see: elbows, palms, fingers that curl with grip and trigger |
+| `Game/shapes.gd` | Helpers for the rounded kid and the minifigure robber |
 | `Game/tools.gd` | Grappling reel, flashlight, parachute, rubber band, blaster, ladder, radio |
 | `Game/kid.gd` | The kid's visits, spotting you, the rescue jar |
 | `Game/town.gd` | Townspeople, their favours, the robber, your NPC teammates |
@@ -96,6 +100,7 @@ To try the trimming on your own computer: `npm ci --prefix tools`, then `node to
 | `Game/ui.gd` | Menu, goals, messages (wrist panel and pointer in VR) |
 | `Game/net.gd` | Co-op and proximity voice |
 | `Game/g.gd` | Shared settings, tuning, save data, sounds |
+| `Game/game.gd` | Starts everything; graphics levels (Ultra, High, Balanced) |
 | `Characters/Characters.glb` | Townspeople and the four monster figures |
 | `tools/quest_map.mjs` | Trims a map for the Quest |
 | `server/` | Co-op relay |

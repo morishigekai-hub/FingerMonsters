@@ -22,8 +22,7 @@ class HandState:
 	var socket: Node3D
 	var vel := Vector3.ZERO
 	var aim := Basis()
-	var visual: MeshInstance3D
-	var arm: MeshInstance3D
+	var visual: MonsterHand
 
 const SHOULDER := [Vector3(-0.013, -0.01, -0.004), Vector3(0.013, -0.01, -0.004)]
 const REST := [Vector3(-0.024, -0.02, -0.032), Vector3(0.024, -0.02, -0.032)]
@@ -120,49 +119,65 @@ func rubber(c: Color) -> StandardMaterial3D:
 func _build_visuals() -> void:
 	var c: Color = G.MONSTERS[G.color][0]
 	for h in hands:
-		h.visual = MeshInstance3D.new()
-		var s := SphereMesh.new()
-		s.radius = G.HAND_R * 1.15
-		s.height = G.HAND_R * 2.3
-		s.radial_segments = 12
-		s.rings = 6
-		h.visual.mesh = s
-		h.visual.material_override = rubber(c.lightened(0.1))
-		h.visual.top_level = true
+		h.visual = MonsterHand.new()
+		h.visual.name = "Left hand" if h.i == 0 else "Right hand"
 		add_child(h.visual)
-		h.arm = MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = G.HAND_R * 0.65
-		cyl.bottom_radius = G.HAND_R * 0.8
-		cyl.height = 1.0
-		cyl.radial_segments = 8
-		cyl.rings = 1
-		h.arm.mesh = cyl
-		h.arm.material_override = rubber(c)
-		h.arm.top_level = true
-		add_child(h.arm)
+		h.visual.setup(h.i == 0, c, true)
 
 func set_color(k: String) -> void:
 	var c: Color = G.MONSTERS[k][0]
-	for h in hands:
-		h.visual.material_override = rubber(c.lightened(0.1))
-		h.arm.material_override = rubber(c)
+	for h in hands: h.visual.set_color(c)
 	if body_visual: body_visual.queue_free(); body_visual = null
 
+## How a hand model sits on a controller's grip pose. OpenXR's grip pose runs its -Z axis along the
+## handle (little finger to thumb) and its X axis through the palm, so an open hand's fingers point
+## along -Y and the palms face each other.
+const GRIP_TO_HAND := [Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)), Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))]
+
 func _draw_arms() -> void:
-	var basis := _look_basis()
+	var look := _look_basis()
+	var body := _yaw_basis()
+	var dt := get_physics_process_delta_time()
 	for h in hands:
-		h.visual.global_position = h.pos
-		var s: Vector3 = pos + basis * SHOULDER[h.i]
-		var d := h.pos - s
-		var L := d.length()
-		h.arm.visible = L > 0.003 and not (third_person and not G.xr_active and false)
-		if L > 0.0001:
-			var up := d / L
-			var side := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
-			var b := Basis(side, up, side.cross(up)).orthonormalized()
-			# stretch along the arm's own length (Basis.scaled would stretch along world axes)
-			h.arm.global_transform = Transform3D(Basis(b.x, b.y * L, b.z), s + d * 0.5)
+		var shoulder: Vector3 = pos + look * SHOULDER[h.i]
+		var hb: Basis
+		var at := h.pos
+		var grip := h.grip
+		var trig := h.trigger
+		if G.xr_active:
+			# your real arms, shrunk to the game's scale: shoulders just below and behind your eyes,
+			# about 0.65 m of arm, slimmer so they don't fill the view when you look down
+			shoulder = pos + body * Vector3(0.011 if h.i == 1 else -0.011, -0.012, 0.004)
+			h.visual.upper_len = 0.0165
+			h.visual.lower_len = 0.0165
+			h.visual.hand_scale = 0.8
+			h.visual.thickness = 0.7
+			h.visual.rubber = false
+			h.visual.show_shoulder = false
+		else:
+			h.visual.upper_len = 0.042
+			h.visual.lower_len = 0.04
+			h.visual.hand_scale = 1.0
+			h.visual.thickness = 1.0
+			h.visual.rubber = true
+			h.visual.show_shoulder = true
+		if h.planted:
+			# palm flat on what it's holding: fingers up on walls, pointing where you look on floors and tables
+			var n := h.normal
+			var f: Vector3
+			if absf(n.y) < 0.6: f = Vector3.UP - n * n.y
+			else: f = -look.z - n * (-look.z).dot(n)
+			if f.length() < 0.001: f = n.cross(body.x)
+			f = f.normalized()
+			hb = Basis(n.cross(-f), n, -f)
+			at = h.point - n * (G.HAND_R - MonsterHand.PALM.y * h.visual.hand_scale)
+			grip = maxf(grip, 0.25)
+		elif G.xr_active:
+			hb = h.aim * GRIP_TO_HAND[h.i]
+		else:
+			hb = look
+			grip = 1.0 if h.held else 0.15
+		h.visual.pose(shoulder, at, hb, body, grip, trig, dt)
 		h.socket.global_transform = Transform3D(h.aim, h.pos)
 
 # ---------------------------------------------------------------- XR rig
@@ -380,7 +395,7 @@ func _step(dt: float) -> void:
 			# a hand left far behind (after a ride or a respawn) starts again from the body, so it can't snag on things
 			if h.pos.distance_to(pos) > G.ARM_MAX * 1.5: h.pos = pos
 			var to := _reach(h.target)
-			var hit := G.sweep(h.pos, to, G.HAND_R, G.ALL_MASK)
+			var hit := _hand_ray(h, to)
 			if hit.is_empty():
 				h.pos = to
 			elif active and _can_plant(h, hit):
@@ -396,7 +411,7 @@ func _step(dt: float) -> void:
 				push += h.point - h.target
 				n_push += 1
 			else:
-				h.pos = h.pos + (to - h.pos) * hit.fraction
+				h.pos = hit.point + hit.normal * G.HAND_R
 	if n_push > 0:
 		var move := push / n_push
 		var before := pos
@@ -410,6 +425,21 @@ func _step(dt: float) -> void:
 		if was_planted: _launch()
 		was_planted = false
 		_fall(dt)
+
+## Where a hand meets the world on its way to the target. A ray from inside your body out to the
+## target (plus the hand's size) is exact, and because it starts inside you a hand can never end up
+## on the far side of a floor or wall. (Physics sweeps with such a small ball sink a few millimetres
+## into surfaces before they report a hit, which let hands slip through the floor.)
+func _hand_ray(h: HandState, to: Vector3) -> Dictionary:
+	var s: Vector3 = pos + _look_basis() * (SHOULDER[h.i] * 0.5)
+	var d := to - s
+	var L := d.length()
+	if L < 0.0001: return {}
+	var hit := G.ray(s, to + d / L * G.HAND_R, G.ALL_MASK)
+	if hit.is_empty(): return {}
+	var n: Vector3 = hit.normal
+	if n.dot(d) > 0.0: n = -n
+	return {"point": hit.position, "normal": n, "collider": hit.collider, "velocity": Vector3.ZERO}
 
 func _reach(t: Vector3) -> Vector3:
 	var d := t - pos

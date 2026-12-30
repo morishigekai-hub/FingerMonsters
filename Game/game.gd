@@ -45,24 +45,100 @@ func _start_xr() -> void:
 		get_viewport().use_xr = true
 		G.xr_active = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-		var rates: Array = xr.get_available_display_refresh_rates() if xr.has_method("get_available_display_refresh_rates") else []
-		if rates.has(90.0): xr.display_refresh_rate = 90.0
 		Engine.physics_ticks_per_second = 90
-		if OS.has_feature("android"): get_viewport().msaa_3d = Viewport.MSAA_2X
 
-func _tune_for_headset() -> void:
+# ---------------------------------------------------------------- graphics
+## Ultra is the sharpest the Quest 3 can show: eye buffers above the panel's own resolution, no
+## blurry edges, 4x anti-aliasing, sun shadows and full detail at every distance, at 72 Hz so the
+## headset has the most time for each frame. High is a little lighter. Balanced is close to the
+## first builds' look, at 90 Hz, for when things stutter.
+const GRAPHICS := {
+	"ultra": {"name": "Ultra", "res": 1.4, "foveation": 0, "dynamic": false, "msaa": Viewport.MSAA_4X, "shadows": true, "lod": 0.4, "hz": 72.0, "prop_range": 0.0},
+	"high": {"name": "High", "res": 1.2, "foveation": 1, "dynamic": false, "msaa": Viewport.MSAA_4X, "shadows": true, "lod": 1.0, "hz": 72.0, "prop_range": 0.0},
+	"balanced": {"name": "Balanced", "res": 1.0, "foveation": 2, "dynamic": true, "msaa": Viewport.MSAA_2X, "shadows": false, "lod": 2.0, "hz": 90.0, "prop_range": 5.0},
+}
+const GRAPHICS_ORDER := ["ultra", "high", "balanced"]
+var graphics := "ultra"
+var _fps_frames := 0
+var _fps_since := 0
+var _fps_checks := 0
+
+func apply_graphics(level: String, chosen := false) -> void:
+	if not GRAPHICS.has(level): level = "ultra"
+	graphics = level
+	if chosen:
+		G.set_setting("graphics", level)
+		G.set_setting("graphics_chosen", true)
+	var q: Dictionary = GRAPHICS[level]
 	var mobile := OS.has_feature("android") or OS.has_feature("mobile")
+	var vp := get_viewport()
+	vp.msaa_3d = q.msaa if mobile or G.xr_active else Viewport.MSAA_4X
+	vp.mesh_lod_threshold = q.lod
+	vp.anisotropic_filtering_level = Viewport.ANISOTROPY_16X if level != "balanced" else Viewport.ANISOTROPY_4X
+	var xr := XRServer.find_interface("OpenXR")
+	if G.xr_active and xr:
+		xr.render_target_size_multiplier = q.res
+		xr.foveation_level = q.foveation
+		xr.foveation_dynamic = q.dynamic
+		var rates: Array = xr.get_available_display_refresh_rates()
+		var hz: float = q.hz
+		if not rates.has(hz) and rates.has(90.0): hz = 90.0
+		if rates.has(hz): xr.display_refresh_rate = hz
+	if not G.map: return
+	var shadows: bool = q.shadows or not mobile
+	RenderingServer.directional_shadow_atlas_set_size(4096 if not mobile else (2048 if shadows else 1024), true)
 	for l in G.map.find_children("*", "DirectionalLight3D", false, false):
-		(l as DirectionalLight3D).shadow_enabled = not mobile
-		(l as DirectionalLight3D).directional_shadow_max_distance = 6.0
-	# small props stop drawing further away, which saves a lot of draw calls on the Quest
+		var sun := l as DirectionalLight3D
+		sun.shadow_enabled = shadows
+		# the house is only 13 m across; a short shadow range keeps them sharp around tiny monsters
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if mobile else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_max_distance = 4.0 if mobile else 8.0
+		sun.directional_shadow_split_1 = 0.12
+		sun.shadow_blur = 1.5
+	# small props drew only up close before; now they draw at any distance unless Balanced is picked
+	var far: float = q.prop_range
 	for body in G.map.items.values():
 		var size: Vector3 = body.get_meta("dimensions", Vector3.ONE)
-		var reach: float = clampf(size.length() * 40.0, 1.2, 6.0)
+		var reach: float = 0.0 if far <= 0.0 else clampf(size.length() * 120.0, 3.0, 12.0)
 		for m in (body as Node).find_children("*", "MeshInstance3D", true, false):
 			(m as GeometryInstance3D).visibility_range_end = reach
-			(m as GeometryInstance3D).visibility_range_end_margin = 0.3
+			(m as GeometryInstance3D).visibility_range_end_margin = 0.5 if reach > 0.0 else 0.0
 			(m as GeometryInstance3D).visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+func _tune_for_headset() -> void:
+	apply_graphics(String(G.setting("graphics", "ultra")))
+
+## If the headset can't keep up with the picked level (frames drop well under the refresh rate for a
+## few seconds), step down once to keep it smooth. A level picked by hand in the menu is left alone.
+func _process(_dt: float) -> void:
+	if not G.xr_active or not started or G.setting("graphics_chosen", false) or _fps_checks >= 2: return
+	var now := Time.get_ticks_msec()
+	if _fps_since == 0:
+		_fps_since = now + 6000      # let loading hitches settle first
+		_fps_frames = 0
+		return
+	if now < _fps_since:
+		_fps_frames = 0
+		return
+	_fps_frames += 1
+	var span := now - _fps_since
+	if span < 5000: return
+	var fps := _fps_frames * 1000.0 / span
+	var xr := XRServer.find_interface("OpenXR")
+	var target: float = xr.display_refresh_rate if xr and xr.display_refresh_rate > 0.0 else 72.0
+	_fps_since = now
+	_fps_frames = 0
+	if fps < target * 0.8:
+		var i := GRAPHICS_ORDER.find(graphics)
+		if i >= 0 and i < GRAPHICS_ORDER.size() - 1:
+			var lower: String = GRAPHICS_ORDER[i + 1]
+			apply_graphics(lower)
+			G.set_setting("graphics", lower)
+			G.toast("Graphics set to %s to keep it smooth (%d fps). Change it in the menu." % [GRAPHICS[lower].name, roundi(fps)], 5.0)
+			_fps_since = now + 4000
+		_fps_checks += 1
+	else:
+		_fps_checks = 2              # it's keeping up: stop checking
 
 ## A monster figure for a colour: the matching figure, tinted for the unlockable ones. Stands on its base.
 func make_body(color: String) -> Node3D:
